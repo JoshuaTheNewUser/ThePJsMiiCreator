@@ -1411,7 +1411,9 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           const min = Number.isFinite(Number(saved.min)) ? Number(saved.min) : 50;
           const max = Number.isFinite(Number(saved.max)) ? Number(saved.max) : 200;
           const step = Number.isFinite(Number(saved.step)) ? Number(saved.step) : 1;
-          return { min: Math.max(1, Math.min(500, min)), max: Math.max(2, Math.min(1000, max)), step: Math.max(0.1, Math.min(100, step)), value: Number.isFinite(Number(saved.value)) ? Number(saved.value) : 100 };
+          const safeMin = Math.max(1, Math.min(500, min));
+          const safeMax = Math.max(safeMin + 0.1, Math.min(1000, max));
+          return { min: safeMin, max: safeMax, step: Math.max(0.1, Math.min(100, step)), value: Number.isFinite(Number(saved.value)) ? Number(saved.value) : 100 };
         } catch (_) { return { min: 50, max: 200, step: 1, value: 100 }; }
       })(),
       bellyLabel = new Html("label").style({
