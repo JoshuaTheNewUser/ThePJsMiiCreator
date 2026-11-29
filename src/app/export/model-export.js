@@ -135,6 +135,7 @@ This message will only appear once this session.`),
     u = o.qs(".modal-body").classOn("modal-scroll"),
     d = () => ({ id: "t-pose-" + n, model: n, idNumerical: -1 }),
     h = [
+      { model: null, id: "custom-pose", idNumerical: -2 },
       { model: null, id: "separator", idNumerical: -1 },
       { model: "wii", id: "t-pose-wii", idNumerical: -1 },
       ...range(Ma.wii.count).map((F) => ({ model: "wii", id: "wii" + (F + 1), idNumerical: F + 1 })),
@@ -171,7 +172,9 @@ This message will only appear once this session.`),
       id: F.id,
       item:
         F.id !== "separator"
-          ? F.id.includes("t-pose")
+          ? F.id === "custom-pose"
+            ? translate("Custom pose (saved in editor)")
+            : F.id.includes("t-pose")
             ? translate(`T-pose (${F.model})`)
             : F.model !== null
               ? `<img style='height:64px' src='./assets/images/poses/${F.model}/${String(F.idNumerical).padStart(2, "0")}.png'>`
@@ -581,6 +584,18 @@ function exportMiiModel(e, t, r, animationName, i) {
         if (b.unBindPose) b.unBindPose();
       }
     }
+    let customPoseData = null;
+    if (e.main.exportMode === "pose" && e.main.pose.id === "custom-pose") {
+      try {
+        const savedPose = localStorage.getItem("thepjsmiicreator-pose-" + t.gender);
+        if (!savedPose) throw new Error("No saved custom pose was found. Open Custom Pose Maker and save a pose first.");
+        customPoseData = JSON.parse(savedPose);
+        if (customPoseData?.format !== "ThePJsMiiCreator.CustomPose" || !customPoseData.bones || typeof customPoseData.bones !== "object")
+          throw new Error("The saved custom pose file is invalid.");
+      } catch (error) {
+        throw new Error("Custom pose export unavailable: " + String(error?.message || error));
+      }
+    }
     let v = await createMiiModel({
       data: t.exportHex("studioData"),
       drawBody: e.main.type === 5,
@@ -599,9 +614,39 @@ function exportMiiModel(e, t, r, animationName, i) {
       ignoreBodyScale: e.extras.unsetScale,
       pose: e.main.pose.id.includes("t-pose")
         ? "t"
-        : "Pose." + e.main.pose.idNumerical.toString().padStart(2, "0"),
+        : e.main.pose.id === "custom-pose"
+          ? "Pose.01"
+          : "Pose." + e.main.pose.idNumerical.toString().padStart(2, "0"),
       textureBake: !0,
     });
+    if (customPoseData && v.bodyModel) {
+      const normalizeBoneName = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const rotationsToApply = customPoseData.bones;
+      v.bodyModel.traverse((object) => {
+        if (!object.isSkinnedMesh || !object.skeleton) return;
+        for (const bone of object.skeleton.bones) {
+          const value = rotationsToApply[bone.name];
+          if (!value) continue;
+          const rotation = value.rotation || value;
+          const position = value.position || { x: 0, y: 0, z: 0 };
+          const scale = value.scale || { x: 1, y: 1, z: 1 };
+          const delta = new d.Quaternion().setFromEuler(new d.Euler(
+            (Number(rotation.x) || 0) * d.MathUtils.DEG2RAD,
+            (Number(rotation.y) || 0) * d.MathUtils.DEG2RAD,
+            (Number(rotation.z) || 0) * d.MathUtils.DEG2RAD,
+            bone.rotation.order,
+          ));
+          bone.quaternion.multiply(delta);
+          bone.position.x += Number(position.x) || 0;
+          bone.position.y += Number(position.y) || 0;
+          bone.position.z += Number(position.z) || 0;
+          bone.scale.x *= Number(scale.x ?? 1);
+          bone.scale.y *= Number(scale.y ?? 1);
+          bone.scale.z *= Number(scale.z ?? 1);
+        }
+      });
+      v.bodyModel.updateMatrixWorld(!0);
+    }
     OL(A, getSharedRenderer());
     let _ = new ResourceTracker();
     if (
