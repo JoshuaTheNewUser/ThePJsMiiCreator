@@ -621,8 +621,10 @@ function exportMiiModel(e, t, r, animationName, i) {
     });
     if (customPoseData && v.bodyModel && typeof v.bodyModel.traverse === "function") {
       const rotationsToApply = customPoseData.bones;
+      const appliedSkeletons = new Set();
       v.bodyModel.traverse((object) => {
-        if (!object.isSkinnedMesh || !object.skeleton) return;
+        if (!object.isSkinnedMesh || !object.skeleton || appliedSkeletons.has(object.skeleton)) return;
+        appliedSkeletons.add(object.skeleton);
         for (const bone of object.skeleton.bones) {
           const value = rotationsToApply[bone.name];
           if (!value) continue;
