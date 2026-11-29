@@ -1549,6 +1549,12 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           if (pose?.format !== "ThePJsMiiCreator.CustomPose" || !pose.bones || typeof pose.bones !== "object")
             throw new Error("This file is not a supported Custom Pose JSON.");
           resetAll();
+          if (pose.bellySlider && Number.isFinite(Number(pose.bellySlider.min)) && Number.isFinite(Number(pose.bellySlider.max)) && Number.isFinite(Number(pose.bellySlider.step))) {
+            bellyMinInput.val(String(pose.bellySlider.min));
+            bellyMaxInput.val(String(pose.bellySlider.max));
+            bellyStepInput.val(String(pose.bellySlider.step));
+            saveBellySettings();
+          }
           for (let [name, value] of Object.entries(pose.bones)) {
             if (!offsets.has(name) || !value) continue;
             const rotation = value.rotation || value, position = value.position || { x: 0, y: 0, z: 0 }, scale = value.scale || { x: 1, y: 1, z: 1 };
@@ -1577,6 +1583,7 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
             bodyModel: scene.bodyModel,
             gender: this.mii.gender,
             bellySize: Number(bellyInput.getValue()),
+            bellySlider: { min: bellySettings.min, max: bellySettings.max, step: bellySettings.step },
             bones: Object.fromEntries(
               bones.map((bone) => [bone.name, { rotation: { ...offsets.get(bone.name) }, position: { ...translations.get(bone.name) }, scale: { ...boneScales.get(bone.name) } }]).filter(([, value]) => Object.values(value.rotation).some(Boolean) || Object.values(value.position).some(Boolean) || Object.values(value.scale).some((amount) => amount !== 1)),
             ),
