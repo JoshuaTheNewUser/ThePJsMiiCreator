@@ -1372,8 +1372,8 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           value = new Html("span").text("0°"),
           input = new Html("input").attr({
             type: "range",
-            min: "-180",
-            max: "180",
+            min: "-360",
+            max: "360",
             step: "1",
             value: "0",
           }).style({ width: "100%" });
@@ -1404,6 +1404,16 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       },
       moveX = makeTransformControl("Move", "x", -2, 2, 0.01, 0), moveY = makeTransformControl("Move", "y", -2, 2, 0.01, 0), moveZ = makeTransformControl("Move", "z", -2, 2, 0.01, 0),
       scaleX = makeTransformControl("Scale", "x", 0.25, 3, 0.01, 1), scaleY = makeTransformControl("Scale", "y", 0.25, 3, 0.01, 1), scaleZ = makeTransformControl("Scale", "z", 0.25, 3, 0.01, 1),
+      bellySettingsKey = "thepjsmiicreator-belly-settings-" + this.mii.gender,
+      bellySettings = (() => {
+        try {
+          const saved = JSON.parse(localStorage.getItem(bellySettingsKey) || "{}");
+          const min = Number.isFinite(Number(saved.min)) ? Number(saved.min) : 50;
+          const max = Number.isFinite(Number(saved.max)) ? Number(saved.max) : 200;
+          const step = Number.isFinite(Number(saved.step)) ? Number(saved.step) : 1;
+          return { min: Math.max(1, Math.min(500, min)), max: Math.max(2, Math.min(1000, max)), step: Math.max(0.1, Math.min(100, step)), value: Number.isFinite(Number(saved.value)) ? Number(saved.value) : 100 };
+        } catch (_) { return { min: 50, max: 200, step: 1, value: 100 }; }
+      })(),
       bellyLabel = new Html("label").style({
         display: "flex",
         "justify-content": "space-between",
@@ -1413,36 +1423,53 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       bellyValue = new Html("span").text("100%"),
       bellyInput = new Html("input").attr({
         type: "range",
-        min: "75",
-        max: "150",
-        step: "1",
-        value: "100",
+        min: String(bellySettings.min),
+        max: String(Math.max(bellySettings.min + bellySettings.step, bellySettings.max)),
+        step: String(bellySettings.step),
+        value: String(Math.max(bellySettings.min, Math.min(bellySettings.max, bellySettings.value))),
       }).style({ width: "100%" }),
+      bellyMinInput = new Html("input").attr({ type: "number", min: "1", max: "500", step: "1", value: String(bellySettings.min) }).style({ width: "100%", "min-width": "0" }),
+      bellyMaxInput = new Html("input").attr({ type: "number", min: "2", max: "1000", step: "1", value: String(bellySettings.max) }).style({ width: "100%", "min-width": "0" }),
+      bellyStepInput = new Html("input").attr({ type: "number", min: "0.1", max: "100", step: "0.1", value: String(bellySettings.step) }).style({ width: "100%", "min-width": "0" }),
       bellyVertexData = null,
       applyBelly = () => {
-        if (!bellyVertexData) {
-          bellyValue.text("Unavailable for this body model");
+        const amount = Number(bellyInput.getValue()) / 100;
+        if (bellyVertexData) {
+          const attribute = bellyVertexData.attribute, original = bellyVertexData.original, profile = bellyVertexData.profile;
+          for (let index = 0; index < profile.length; index++) {
+            const i = index * 3, x = original[i], y = original[i + 1], z = original[i + 2];
+            const side = z >= bellyVertexData.centerZ ? 1 : -1;
+            const expansion = (amount - 1) * bellyVertexData.depth * profile[index];
+            const widthExpansion = (amount - 1) * bellyVertexData.width * profile[index] * 0.42;
+            attribute.setXYZ(index,
+              x + (x - bellyVertexData.centerX) * (amount - 1) * profile[index] * 0.55,
+              y,
+              z + side * expansion + Math.sign(z - bellyVertexData.centerZ || 1) * widthExpansion);
+          }
+          attribute.needsUpdate = true;
+          bellyVertexData.geometry.computeVertexNormals();
+          bellyVertexData.geometry.computeBoundingSphere();
+        }
+        if (bellyBone) applyBone(bellyBone.name);
+        bellyValue.text(Math.round(amount * 100) + "%" + (bellyVertexData ? " · abdomen" : " · bone scale"));
+        try {
+          const saved = JSON.parse(localStorage.getItem(bellySettingsKey) || "{}");
+          localStorage.setItem(bellySettingsKey, JSON.stringify({ ...bellySettings, ...saved, value: Number(bellyInput.getValue()) }));
+        } catch (_) {}
+      },
+      saveBellySettings = () => {
+        const min = Number(bellyMinInput.getValue()), max = Number(bellyMaxInput.getValue()), step = Number(bellyStepInput.getValue());
+        if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(step) || min < 1 || max <= min || max > 1000 || step <= 0 || step > 100) {
+          Notify.show("Belly slider", "Set a valid minimum, maximum and positive step.");
           return;
         }
-        const amount = Number(bellyInput.getValue()) / 100;
-        const attribute = bellyVertexData.attribute, original = bellyVertexData.original, profile = bellyVertexData.profile;
-        for (let index = 0; index < profile.length; index++) {
-          const i = index * 3, x = original[i], y = original[i + 1], z = original[i + 2];
-          const side = z >= bellyVertexData.centerZ ? 1 : -1;
-          const expansion = (amount - 1) * bellyVertexData.depth * profile[index];
-          const widthExpansion = (amount - 1) * bellyVertexData.width * profile[index] * 0.42;
-          // Expand around the abdomen on both horizontal axes. The body meshes
-          // use different forward-axis conventions, so avoid a one-sided mask.
-          attribute.setXYZ(index,
-            x + (x - bellyVertexData.centerX) * (amount - 1) * profile[index] * 0.55,
-            y,
-            z + side * expansion + Math.sign(z - bellyVertexData.centerZ || 1) * widthExpansion);
-        }
-        attribute.needsUpdate = true;
-        bellyVertexData.geometry.computeVertexNormals();
-        bellyVertexData.geometry.computeBoundingSphere();
-        if (bellyBone) applyBone(bellyBone.name);
-        bellyValue.text(Math.round(amount * 100) + "% · abdomen only");
+        bellySettings.min = min; bellySettings.max = max; bellySettings.step = step;
+        const value = Math.max(min, Math.min(max, Number(bellyInput.getValue())));
+        bellyInput.attr({ min: String(min), max: String(max), step: String(step) }).val(String(value));
+        try { localStorage.setItem(bellySettingsKey, JSON.stringify({ ...bellySettings, value })); }
+        catch (error) { Notify.show("Belly slider", String(error?.message || error)); return; }
+        applyBelly();
+        Notify.show("Belly slider", "Custom range saved for this Mii profile.");
       },
       applyBone = (name) => {
         let bone = bones.find((item) => item.name === name),
@@ -1491,7 +1518,6 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           bone.scale.copy(originalScales.get(bone.name));
           bone.updateMatrixWorld(!0);
         }
-        bellyInput.val("100");
         applyBelly();
         updateControls();
       },
@@ -1502,6 +1528,7 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           bodyModel: scene.bodyModel,
           gender: this.mii.gender,
           bellySize: Number(bellyInput.getValue()),
+          bellySlider: { min: bellySettings.min, max: bellySettings.max, step: bellySettings.step },
           bones: Object.fromEntries(
             bones.map((bone) => [bone.name, { rotation: { ...offsets.get(bone.name) }, position: { ...translations.get(bone.name) }, scale: { ...boneScales.get(bone.name) } }]).filter(([, value]) => Object.values(value.rotation).some(Boolean) || Object.values(value.position).some(Boolean) || Object.values(value.scale).some((amount) => amount !== 1)),
           ),
@@ -1526,13 +1553,13 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
             if (!offsets.has(name) || !value) continue;
             const rotation = value.rotation || value, position = value.position || { x: 0, y: 0, z: 0 }, scale = value.scale || { x: 1, y: 1, z: 1 };
             if (![...["x","y","z"].map((axis) => rotation[axis] ?? 0), ...["x","y","z"].map((axis) => position[axis] ?? 0), ...["x","y","z"].map((axis) => scale[axis] ?? 1)].every((amount) => Number.isFinite(Number(amount)))) continue;
-            offsets.set(name, { x: Math.max(-180, Math.min(180, Number(rotation.x) || 0)), y: Math.max(-180, Math.min(180, Number(rotation.y) || 0)), z: Math.max(-180, Math.min(180, Number(rotation.z) || 0)) });
+            offsets.set(name, { x: Math.max(-360, Math.min(360, Number(rotation.x) || 0)), y: Math.max(-360, Math.min(360, Number(rotation.y) || 0)), z: Math.max(-360, Math.min(360, Number(rotation.z) || 0)) });
             translations.set(name, { x: Math.max(-2, Math.min(2, Number(position.x) || 0)), y: Math.max(-2, Math.min(2, Number(position.y) || 0)), z: Math.max(-2, Math.min(2, Number(position.z) || 0)) });
             boneScales.set(name, { x: Math.max(0.25, Math.min(3, Number(scale.x ?? 1))), y: Math.max(0.25, Math.min(3, Number(scale.y ?? 1))), z: Math.max(0.25, Math.min(3, Number(scale.z ?? 1))) });
             applyBone(name);
           }
           if (bellyBone && Number.isFinite(Number(pose.bellySize))) {
-            bellyInput.val(String(Math.max(75, Math.min(150, Number(pose.bellySize)))));
+            bellyInput.val(String(Math.max(bellySettings.min, Math.min(bellySettings.max, Number(pose.bellySize)))));
             applyBelly();
           }
           updateControls();
@@ -1741,6 +1768,21 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       makeButton("Apply pose", () => applyBuiltinPose(posePresetSelect.getValue())),
     );
 
+    const selectDirectionBone = (kind) => {
+      const pattern = kind === "head" ? /head|neckhead/i : /chest|spine|torso|upperbody/i;
+      const target = bones.find((bone) => pattern.test(bone.name));
+      if (!target) { Notify.show("Direction controls", "This body model has no matching " + kind + " bone."); return; }
+      boneSelect.val(target.name);
+      updateControls();
+      Notify.show("Direction controls", kind === "head" ? "Head selected · rotate X, Y and Z." : "Torso selected · rotate X, Y and Z.");
+    };
+    const directionControls = new Html("div").style({ display: "grid", "grid-template-columns": "1fr 1fr", gap: "7px", padding: "8px", border: "1px solid var(--stroke)", "border-radius": "8px" });
+    directionControls.appendMany(
+      new Html("div").text("Free direction · 360° on X / Y / Z").style({ "font-weight": "700", "grid-column": "1 / -1" }),
+      makeButton("🎯 Head direction", () => selectDirectionBone("head")),
+      makeButton("↻ Torso direction", () => selectDirectionBone("torso")),
+    );
+
     let importedAnimation = null, importedAnimationRaf = 0, importedAnimationStart = 0;
     let poseTimelineRaf = 0, poseTimelineStart = 0, poseTimelineStartFrame = 0;
     const timelineFps = 30;
@@ -1805,6 +1847,7 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
         width: Math.max(0.01, bounds.max.x - bounds.min.x),
       };
     }
+    applyBelly();
     const boneAliases = [
       ["skl_root", ["sklroot","root","bodyroot"]], ["hip", ["hip","hips","pelvis"]],
       ["chest", ["chest","spine","torso"]], ["head", ["head","neckhead"]],
@@ -1973,6 +2016,14 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
     });
     bellyLabel.appendMany(new Html("span").text(translate("Belly size")), bellyValue);
     bellyInput.on("input", applyBelly);
+    const bellySettingsPanel = new Html("div").style({ display: "grid", "grid-template-columns": "1fr 1fr 1fr", gap: "6px", padding: "8px", border: "1px solid var(--stroke)", "border-radius": "8px" });
+    bellySettingsPanel.appendMany(
+      new Html("div").text("Custom slider range").style({ "font-weight": "700", "grid-column": "1 / -1" }),
+      new Html("label").text("Minimum").append(bellyMinInput),
+      new Html("label").text("Maximum").append(bellyMaxInput),
+      new Html("label").text("Step").append(bellyStepInput),
+      makeButton("Save slider settings", saveBellySettings).style({ "grid-column": "1 / -1" }),
+    );
     let buttons = new Html("div").style({
       display: "grid",
       "grid-template-columns": "1fr 1fr",
@@ -2028,8 +2079,8 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
     const poseTabButton = makeButton("🦴 Pose & Bones", () => setPoseTab("pose"));
     const timelineTabButton = makeButton("🎞 Timeline", () => setPoseTab("timeline"));
     tabBar.appendMany(poseTabButton, timelineTabButton);
-    boneTab.appendMany(posePresetControls, boneSelect, axisControls, transformControls, fileInput, ikPanel, squashLabel, squashInput);
-    if (bellyBone) boneTab.appendMany(bellyLabel, bellyInput);
+    boneTab.appendMany(posePresetControls, directionControls, boneSelect, axisControls, transformControls, fileInput, ikPanel, squashLabel, squashInput);
+    if (bellyBone) boneTab.appendMany(bellyLabel, bellyInput, bellySettingsPanel);
     boneTab.append(buttons);
     const timelineButtons = new Html("div").style({ display: "grid", "grid-template-columns": "1fr 1fr", gap: "7px" });
     timelineButtons.appendMany(
