@@ -646,6 +646,54 @@ function exportMiiModel(e, t, r, animationName, i) {
           bone.scale.z *= Number(scale.z ?? 1);
         }
       });
+      if (Number.isFinite(Number(customPoseData.bellySize))) {
+        const bellyFactor = 1 + (Number(customPoseData.bellySize) / 100 - 1) * 0.32;
+        let largestBodyMesh = null;
+        v.bodyModel.traverse((object) => {
+          if (object.isSkinnedMesh && object.geometry?.attributes?.position &&
+              (!largestBodyMesh || object.geometry.attributes.position.count > largestBodyMesh.geometry.attributes.position.count))
+            largestBodyMesh = object;
+          if (object.isSkinnedMesh && object.skeleton) {
+            const abdomen = object.skeleton.bones.find((bone) => /belly|abdomen|stomach|waist/i.test(bone.name)) ||
+              object.skeleton.bones.find((bone) => /spine|torso/i.test(bone.name));
+            if (abdomen) {
+              abdomen.scale.x *= bellyFactor;
+              abdomen.scale.z *= bellyFactor;
+            }
+          }
+        });
+        if (largestBodyMesh) {
+          largestBodyMesh.geometry = largestBodyMesh.geometry.clone();
+          const geometry = largestBodyMesh.geometry;
+          geometry.computeBoundingBox();
+          const bounds = geometry.boundingBox;
+          const height = Math.max(0.001, bounds.max.y - bounds.min.y);
+          const centerX = (bounds.min.x + bounds.max.x) / 2;
+          const centerY = bounds.min.y + height * 0.59;
+          const centerZ = (bounds.min.z + bounds.max.z) / 2;
+          const radiusX = Math.max(0.001, (bounds.max.x - bounds.min.x) * 0.34);
+          const radiusY = height * 0.17;
+          const depth = Math.max(0.01, (bounds.max.z - bounds.min.z) * 0.30);
+          const width = Math.max(0.01, bounds.max.x - bounds.min.x);
+          const attribute = geometry.attributes.position;
+          const original = Array.from(attribute.array);
+          for (let index = 0; index < attribute.count; index++) {
+            const i = index * 3, x = original[i], y = original[i + 1], z = original[i + 2];
+            const vertical = (y - centerY) / radiusY, horizontal = (x - centerX) / radiusX;
+            const profile = Math.exp(-0.5 * vertical * vertical) * Math.exp(-0.5 * horizontal * horizontal);
+            const side = z >= centerZ ? 1 : -1;
+            const expansion = (bellyFactor - 1) * depth * profile;
+            const widthExpansion = (bellyFactor - 1) * width * profile * 0.42;
+            attribute.setXYZ(index,
+              x + (x - centerX) * (bellyFactor - 1) * profile * 0.55,
+              y,
+              z + side * expansion + Math.sign(z - centerZ || 1) * widthExpansion);
+          }
+          attribute.needsUpdate = !0;
+          geometry.computeVertexNormals();
+          geometry.computeBoundingSphere();
+        }
+      }
       v.bodyModel.updateMatrixWorld(!0);
     }
     OL(A, getSharedRenderer());
