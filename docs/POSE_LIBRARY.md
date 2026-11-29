@@ -45,3 +45,13 @@ The exporter reads the saved pose for the Mii's gender and applies matching bone
 - Presets are procedural bone transforms, not additional animation clips embedded in the body-model assets.
 - Pose orientation can vary between rigs because their local bone axes differ.
 - Use the Custom Pose Maker controls to fine-tune a preset for a particular body model before saving and exporting.
+
+## Free head and torso direction
+
+The Custom Pose Maker includes quick-select buttons for the head and torso. Select either target, then use the X, Y and Z rotation sliders. Each axis now covers -360° through +360°, so you can turn the selected part in any rotational direction. The same three-axis controls remain available for every other editable bone.
+
+## Custom belly slider
+
+The belly control supports a configurable minimum, maximum and step size. Set the values under **Custom slider range**, then choose **Save slider settings**. The selected belly value and slider configuration are saved locally per Mii gender and persist when the editor is reopened. **Reset all** resets bone transforms but intentionally keeps the saved belly setting.
+
+The belly shape is applied to the body mesh when a compatible skinned body mesh is available, with an abdomen/torso bone-scale fallback. Saved custom pose presets include the belly value and slider configuration, and GLB export applies the saved belly deformation to the exported body mesh.
