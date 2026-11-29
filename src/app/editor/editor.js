@@ -2028,7 +2028,7 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
     const poseTabButton = makeButton("🦴 Pose & Bones", () => setPoseTab("pose"));
     const timelineTabButton = makeButton("🎞 Timeline", () => setPoseTab("timeline"));
     tabBar.appendMany(poseTabButton, timelineTabButton);
-    boneTab.appendMany(boneSelect, axisControls, transformControls, fileInput, ikPanel, squashLabel, squashInput);
+    boneTab.appendMany(posePresetControls, boneSelect, axisControls, transformControls, fileInput, ikPanel, squashLabel, squashInput);
     if (bellyBone) boneTab.appendMany(bellyLabel, bellyInput);
     boneTab.append(buttons);
     const timelineButtons = new Html("div").style({ display: "grid", "grid-template-columns": "1fr 1fr", gap: "7px" });
