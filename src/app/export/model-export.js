@@ -619,8 +619,7 @@ function exportMiiModel(e, t, r, animationName, i) {
           : "Pose." + e.main.pose.idNumerical.toString().padStart(2, "0"),
       textureBake: !0,
     });
-    if (customPoseData && v.bodyModel) {
-      const normalizeBoneName = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (customPoseData && v.bodyModel && typeof v.bodyModel.traverse === "function") {
       const rotationsToApply = customPoseData.bones;
       v.bodyModel.traverse((object) => {
         if (!object.isSkinnedMesh || !object.skeleton) return;
