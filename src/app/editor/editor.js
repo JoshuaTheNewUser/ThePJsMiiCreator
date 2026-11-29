@@ -1595,6 +1595,76 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
           boneScales.set(bone.name, { x: Number(value.scale?.x ?? 1), y: Number(value.scale?.y ?? 1), z: Number(value.scale?.z ?? 1) });
           applyBone(bone.name);
         }
+
+    // Built-in pose library: rotations are applied to the current rig by bone aliases,
+    // so the same preset can work across Wii, Wii U, Switch, Miitomo and StreetPass rigs.
+    const builtinPoseLibrary = [
+      { id: "mii-wave", label: "Classic Mii · Wave", bones: { leftUpperArm: { z: -62 }, leftForearm: { z: -42 }, leftHand: { z: 12 }, chest: { y: -7 } } },
+      { id: "mii-cheer", label: "Classic Mii · Cheer", bones: { leftUpperArm: { z: -142 }, rightUpperArm: { z: 142 }, leftForearm: { z: -18 }, rightForearm: { z: 18 }, chest: { x: -7 } } },
+      { id: "mii-hips", label: "Classic Mii · Hands on hips", bones: { leftUpperArm: { z: -48 }, rightUpperArm: { z: 48 }, leftForearm: { z: 72 }, rightForearm: { z: -72 }, chest: { x: 3 } } },
+      { id: "mii-bow", label: "Classic Mii · Bow", bones: { chest: { x: 24 }, head: { x: -8 }, leftUpperArm: { z: -8 }, rightUpperArm: { z: 8 } } },
+      { id: "mii-victory", label: "Classic Mii · Victory", bones: { leftUpperArm: { z: -118 }, rightUpperArm: { z: 118 }, leftForearm: { z: -24 }, rightForearm: { z: 24 }, head: { y: 8 } } },
+      { id: "mii-curious", label: "Classic Mii · Curious", bones: { head: { y: 18, z: -5 }, chest: { y: -7 }, leftUpperArm: { z: -28 }, leftForearm: { z: -18 } } },
+      { id: "human-crossed", label: "Humanoid · Arms crossed", bones: { leftUpperArm: { z: -38, y: 12 }, rightUpperArm: { z: 38, y: -12 }, leftForearm: { z: 88 }, rightForearm: { z: -88 }, chest: { x: -3 } } },
+      { id: "human-thinking", label: "Humanoid · Thinking", bones: { rightUpperArm: { z: 42 }, rightForearm: { z: -108 }, rightHand: { z: -12 }, head: { y: 12, x: -4 }, chest: { y: 5 } } },
+      { id: "human-point", label: "Humanoid · Pointing", bones: { rightUpperArm: { z: 34 }, rightForearm: { z: -18 }, rightHand: { z: -8 }, head: { y: 10 } } },
+      { id: "human-run", label: "Humanoid · Running", bones: { leftUpperArm: { z: -48 }, rightUpperArm: { z: 48 }, leftForearm: { z: -35 }, rightForearm: { z: 35 }, leftThigh: { x: -28 }, rightThigh: { x: 28 }, leftShin: { x: 42 }, rightShin: { x: -18 }, chest: { x: -8 } } },
+      { id: "human-dance", label: "Humanoid · Dance", bones: { leftUpperArm: { z: -112, y: -18 }, rightUpperArm: { z: 92, y: 18 }, leftForearm: { z: -28 }, rightForearm: { z: 35 }, chest: { y: 12, z: -8 }, head: { y: -12 } } },
+      { id: "human-sit", label: "Humanoid · Seated", bones: { leftThigh: { x: -78 }, rightThigh: { x: -78 }, leftShin: { x: 82 }, rightShin: { x: 82 }, leftUpperArm: { z: -12 }, rightUpperArm: { z: 12 }, chest: { x: -5 } } },
+    ];
+    const presetBoneAliases = {
+      chest: ["chest","spine","torso","upperbody"],
+      head: ["head","neckhead"],
+      leftUpperArm: ["arml1","leftupperarm","upperarml","upperarmleft","lupperarm"],
+      leftForearm: ["arml2","leftforearm","forearml","forearmleft","lowerarml"],
+      leftHand: ["wristl","lefthand","handl","handleft"],
+      rightUpperArm: ["armr1","rightupperarm","upperarmr","upperarmright","rupperarm"],
+      rightForearm: ["armr2","rightforearm","forearmr","forearmright","lowerarmr"],
+      rightHand: ["wristr","righthand","handr","handright"],
+      leftThigh: ["footl1","leftthigh","thighl","upperlegl","leftupperleg"],
+      leftShin: ["footl2","leftshin","shinl","lowerlegl","leftlowerleg"],
+      rightThigh: ["footr1","rightthigh","thighr","upperlegr","rightupperleg"],
+      rightShin: ["footr2","rightshin","shinr","lowerlegr","rightlowerleg"],
+    };
+    const applyBuiltinPose = (poseId) => {
+      const preset = builtinPoseLibrary.find((item) => item.id === poseId);
+      if (!preset) return;
+      stopPoseTimeline();
+      stopImportedClip(true);
+      resetAll();
+      const normalizePresetBone = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      let applied = 0;
+      for (const [role, rotation] of Object.entries(preset.bones)) {
+        const aliases = presetBoneAliases[role] || [];
+        const bone = bones.find((item) => aliases.includes(normalizePresetBone(item.name)));
+        if (!bone) continue;
+        offsets.set(bone.name, { x: Number(rotation.x) || 0, y: Number(rotation.y) || 0, z: Number(rotation.z) || 0 });
+        applyBone(bone.name);
+        applied++;
+      }
+      root.updateMatrixWorld(!0);
+      updateControls();
+      if (applied === 0) Notify.show("Pose Library", "This body rig does not contain compatible bones for the selected preset.");
+      else Notify.show("Pose Library", preset.label + " applied · " + applied + " rig controls matched.");
+    };
+    const posePresetSelect = new Html("select").style({
+      width: "100%", padding: "8px", "border-radius": "8px",
+      background: "var(--background)", color: "var(--text)",
+    });
+    new Html("option").attr({ value: "" }).text("Choose a built-in pose…").appendTo(posePresetSelect);
+    for (const preset of builtinPoseLibrary) {
+      new Html("option").attr({ value: preset.id }).text(preset.label).appendTo(posePresetSelect);
+    }
+    const posePresetControls = new Html("div").style({
+      display: "grid", "grid-template-columns": "1fr 1fr", gap: "7px",
+      padding: "8px", border: "1px solid var(--stroke)", "border-radius": "8px",
+    });
+    posePresetControls.appendMany(
+      new Html("div").text("Pose Library · 12 starter poses").style({ "font-weight": "700", "grid-column": "1 / -1" }),
+      posePresetSelect,
+      makeButton("Apply pose", () => applyBuiltinPose(posePresetSelect.getValue())),
+    );
+
         updateControls();
       },
       updateTimeline = () => {
