@@ -38,7 +38,7 @@ The existing pose JSON import/export, mirror, animation timeline, and .miianim i
 3. Under **Pose**, select **Custom pose (saved in editor)**.
 4. Export the GLB.
 
-The exporter reads the saved pose for the Mii's gender and applies matching bone rotations, translations, and scale values to the exported skeleton. The custom pose option requires a saved pose in the same browser profile. Mesh-only edits such as the abdomen vertex adjustment are not included in the custom skeleton pose export.
+The exporter reads the saved pose for the Mii's gender and applies matching bone rotations, translations, and scale values to the exported skeleton. It also applies the saved belly amount to the exported body mesh and abdomen/torso bone where a compatible skinned mesh is available. The custom pose option requires a saved pose in the same browser profile.
 
 ## Compatibility notes
 
