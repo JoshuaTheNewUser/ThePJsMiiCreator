@@ -647,7 +647,8 @@ function exportMiiModel(e, t, r, animationName, i) {
         }
       });
       if (Number.isFinite(Number(customPoseData.bellySize))) {
-        const bellyFactor = 1 + (Number(customPoseData.bellySize) / 100 - 1) * 0.32;
+        const bellyAmount = Number(customPoseData.bellySize) / 100;
+        const bellyFactor = 1 + (bellyAmount - 1) * 0.32;
         let largestBodyMesh = null;
         v.bodyModel.traverse((object) => {
           if (object.isSkinnedMesh && object.geometry?.attributes?.position &&
@@ -682,10 +683,10 @@ function exportMiiModel(e, t, r, animationName, i) {
             const vertical = (y - centerY) / radiusY, horizontal = (x - centerX) / radiusX;
             const profile = Math.exp(-0.5 * vertical * vertical) * Math.exp(-0.5 * horizontal * horizontal);
             const side = z >= centerZ ? 1 : -1;
-            const expansion = (bellyFactor - 1) * depth * profile;
-            const widthExpansion = (bellyFactor - 1) * width * profile * 0.42;
+            const expansion = (bellyAmount - 1) * depth * profile;
+            const widthExpansion = (bellyAmount - 1) * width * profile * 0.42;
             attribute.setXYZ(index,
-              x + (x - centerX) * (bellyFactor - 1) * profile * 0.55,
+              x + (x - centerX) * (bellyAmount - 1) * profile * 0.55,
               y,
               z + side * expansion + Math.sign(z - centerZ || 1) * widthExpansion);
           }
