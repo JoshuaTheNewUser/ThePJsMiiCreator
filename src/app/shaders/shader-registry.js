@@ -125,6 +125,7 @@ function shaderUsesFFLParams(e = void 0) {
     case "toon":
     case "3ds":
     case "3ds_alt":
+    case "denpamen":
     case "lightDisabled":
       return !0;
     case "three_toon":
@@ -169,6 +170,8 @@ function getShaderMaterialClass(e) {
       return ThreeDSShaderMaterial;
     case "3ds_alt":
       return TomodachiLifeShaderMaterial;
+    case "denpamen":
+      return DenpaMenShaderMaterial;
     case "toon":
       return ToonShaderMaterial;
     default:
@@ -218,6 +221,8 @@ function getLightSetupForShader(e) {
     case "wii_alt_3":
     case "wii_alt_4":
     case "3ds":
+    case "3ds_alt":
+    case "denpamen":
     case "toon":
       return;
     case "lightDisabled":
