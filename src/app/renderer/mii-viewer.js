@@ -20,6 +20,95 @@
 //   app/settings/palette-flags.js: isAlternatePaletteEnabled
 //   … and 14 more files
 
+// Add a procedural shape key to the body mesh for the editor's Belly slider.
+// The target is generated once from the loaded GLTF geometry and then driven by
+// THREE.Mesh.morphTargetInfluences like an exported Blender shape key.
+function installPJBellyMorphTarget(mesh) {
+  if (!mesh || !mesh.isMesh || !mesh.geometry) return;
+  const geometry = mesh.geometry;
+  const existing = geometry.morphAttributes.position || [];
+  if (existing.some((attribute) => attribute.name === "PJ_Belly")) {
+    mesh.updateMorphTargets();
+    return;
+  }
+
+  const position = geometry.getAttribute("position");
+  if (!position || position.count === 0) return;
+  if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
+
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  if (!bounds) return;
+  const size = bounds.getSize(new THREE.Vector3());
+  if (size.x <= 0 || size.y <= 0) return;
+
+  const normal = geometry.getAttribute("normal");
+  const centerX = (bounds.min.x + bounds.max.x) * 0.5;
+  const bellyCenterY = bounds.min.y + size.y * 0.46;
+  const halfWidth = size.x * 0.5;
+  const bellyHeight = size.y * 0.30;
+  const maxBulge = size.x * 0.12;
+  const relative = geometry.morphTargetsRelative === true;
+  const positions = new Float32Array(position.count * 3);
+
+  const smoothstep = (edge0, edge1, value) => {
+    const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  };
+
+  for (let index = 0; index < position.count; index++) {
+    const x = position.getX(index);
+    const y = position.getY(index);
+    const z = position.getZ(index);
+    const nx = normal.getX(index);
+    const ny = normal.getY(index);
+    const nz = normal.getZ(index);
+
+    const horizontal = 1 - smoothstep(0.38, 1, Math.abs((x - centerX) / halfWidth));
+    const vertical = 1 - smoothstep(0.28, 1, Math.abs((y - bellyCenterY) / bellyHeight));
+    const frontFacing = Math.max(0, Math.min(1, (nz + 0.12) / 0.88));
+    const amount = maxBulge * horizontal * vertical * frontFacing;
+
+    const dx = nx * amount;
+    const dy = ny * amount;
+    const dz = nz * amount;
+    const offset = index * 3;
+    positions[offset] = relative ? dx : x + dx;
+    positions[offset + 1] = relative ? dy : y + dy;
+    positions[offset + 2] = relative ? dz : z + dz;
+  }
+
+  const targetPosition = new THREE.Float32BufferAttribute(positions, 3);
+  targetPosition.name = "PJ_Belly";
+  geometry.morphAttributes.position = [...existing, targetPosition];
+
+  // Supply matching target normals so cel lighting responds to the deformation.
+  const targetGeometry = geometry.clone();
+  targetGeometry.setAttribute("position", targetPosition.clone());
+  targetGeometry.computeVertexNormals();
+  const calculatedNormals = targetGeometry.getAttribute("normal");
+  const baseNormals = geometry.getAttribute("normal");
+  const normalValues = new Float32Array(calculatedNormals.count * 3);
+  for (let index = 0; index < calculatedNormals.count; index++) {
+    const offset = index * 3;
+    normalValues[offset] = relative
+      ? calculatedNormals.getX(index) - baseNormals.getX(index)
+      : calculatedNormals.getX(index);
+    normalValues[offset + 1] = relative
+      ? calculatedNormals.getY(index) - baseNormals.getY(index)
+      : calculatedNormals.getY(index);
+    normalValues[offset + 2] = relative
+      ? calculatedNormals.getZ(index) - baseNormals.getZ(index)
+      : calculatedNormals.getZ(index);
+  }
+  const targetNormal = new THREE.Float32BufferAttribute(normalValues, 3);
+  targetNormal.name = "PJ_Belly";
+  geometry.morphAttributes.normal = [...(geometry.morphAttributes.normal || []), targetNormal];
+  targetGeometry.dispose();
+
+  mesh.updateMorphTargets();
+}
+
 class MiiViewer {
   #t;
   #e;
@@ -513,6 +602,7 @@ class MiiViewer {
         });
       }
       let c = s.scene.getObjectByName(`body_${a}`);
+      installPJBellyMorphTarget(c);
       if (
         ((c.geometry.userData = {
           cullMode: 1,
@@ -908,7 +998,17 @@ class MiiViewer {
         this.#v(h, e === 5);
       }
     }
-    ((this.#w = this.mii.gender), this.#C());
+    ((this.#w = this.mii.gender), this.#C(), this.setBelly(this.bellyValue));
+  }
+  bellyValue = 0;
+  setBelly(value = 0) {
+    this.bellyValue = Math.max(0, Math.min(1, Number(value) || 0));
+    const root = this.#r.getObjectByName(`${this.type}-body-root`);
+    const body = root?.getObjectByName(`body_${this.type}`);
+    const index = body?.morphTargetDictionary?.PJ_Belly;
+    if (typeof index !== "number" || !body.morphTargetInfluences) return false;
+    body.morphTargetInfluences[index] = this.bellyValue;
+    return true;
   }
   debugGetScene() {
     return this.#r;
