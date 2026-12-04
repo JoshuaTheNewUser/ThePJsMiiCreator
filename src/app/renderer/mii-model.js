@@ -62,6 +62,51 @@ ktx2Loader.setTranscoderPath("/dist/");
 ktx2Loader.detectSupport(sharedRenderer);
 var getSharedRenderer = () => sharedRenderer,
   getKTX2Loader = () => ktx2Loader;
+// Full-model inverted-hull outlines for the Toon shader.
+// Kept in this module because it owns the assembled head, body, hat and accessory groups.
+function applyToonOutlines(root, thickness = 0.8) {
+  if (!root) return;
+  const meshes = [];
+  root.traverse((object) => {
+    if (
+      object.isMesh &&
+      !object.userData.isToonOutline &&
+      object.geometry &&
+      object.visible !== false &&
+      object.material &&
+      object.material.visible !== false
+    ) meshes.push(object);
+  });
+
+  for (const mesh of meshes) {
+    const outline = mesh.clone(false);
+    outline.name = (mesh.name || "MiiMesh") + "_PJToonOutline";
+    outline.userData.isToonOutline = true;
+    outline.geometry = mesh.geometry;
+    const material = new THREE.MeshBasicMaterial({
+      color: 0x11111a,
+      side: THREE.BackSide,
+      depthTest: true,
+      depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1
+    });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.pjOutlineThickness = { value: thickness };
+      shader.vertexShader = "uniform float pjOutlineThickness;\\n" + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\\ntransformed += normalize( normal ) * pjOutlineThickness;"
+      );
+    };
+    material.customProgramCacheKey = () => "pj-toon-inverted-hull-v1";
+    outline.material = material;
+    outline.renderOrder = mesh.renderOrder - 1;
+    outline.frustumCulled = false;
+    mesh.parent.add(outline);
+  }
+}
 async function createMiiModel(e) {
   let t;
   if (typeof e.data === "string") t = decodeHexOrBase64(e.data);
