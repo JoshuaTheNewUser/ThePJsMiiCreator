@@ -221,7 +221,6 @@ function getLightSetupForShader(e) {
     case "wii_alt_3":
     case "wii_alt_4":
     case "3ds":
-    case "3ds_alt":
     case "denpamen":
     case "toon":
       return;
