@@ -319,6 +319,7 @@ var getThemeOptions = () => {
       { name: e("Miitomo"), id: "miitomo", theme: "miitomo" },
       { name: e("Wii U"), id: "wiiu", theme: "wiiu" },
       { name: e("Tomodachi Life"), id: "3ds_alt" },
+      { name: e("Denpa Men"), id: "denpamen", preview: "3ds_alt" },
       { name: e("Wii Room"), id: "wii_alt_4", theme: "classic" },
       { name: e("3DS"), id: "3ds" },
       { name: e("Simple+"), id: "wii_alt_2" },
@@ -559,7 +560,7 @@ The page will reload.`),
           return d.theme === l ? s("(Recommended with your theme)") : "";
         },
         renderSlide: (d) => {
-          let h = `./assets/images/setup/shader/${d.id}.webp`;
+          let h = `./assets/images/setup/shader/${d.preview || d.id}.webp`;
           return new Html("div")
             .style({ padding: "0px 16px", width: " 100%", height: "100%", display: "flex" })
             .append(
