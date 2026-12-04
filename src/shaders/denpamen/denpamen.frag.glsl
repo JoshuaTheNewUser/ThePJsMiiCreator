@@ -93,18 +93,30 @@ void main() {
     return;
   }
 
+  // Bright, game-like outdoor lighting: readable shadow side, saturated
+  // base colours, and a restrained plastic-like highlight.
   vec3 N = normalize(v_normal_view);
   vec3 V = normalize(-v_position_view);
   vec3 L = normalize(light_src[0].position);
   vec3 H = normalize(L + V);
-  float ndl = max(dot(N, L), 0.0);
-  float softDiffuse = smoothstep(0.0, 1.0, ndl * 0.82 + 0.18);
-  vec3 ambient = max(lighting_global_ambient + light_src[0].ambient, vec3(0.12));
-  vec3 diffuse = light_src[0].diffuse * (0.52 + 0.48 * softDiffuse);
-  float highlight = pow(max(dot(N, H), 0.0), 28.0) * 0.075;
-  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.035;
+
+  float ndl = dot(N, L);
+  // A little wrapped light softens the terminator without flattening the form.
+  float wrappedDiffuse = clamp((ndl + 0.16) / 1.16, 0.0, 1.0);
+  wrappedDiffuse = wrappedDiffuse * wrappedDiffuse * (3.0 - 2.0 * wrappedDiffuse);
+
+  vec3 ambient = max(lighting_global_ambient + light_src[0].ambient, vec3(0.16));
+  vec3 diffuse = light_src[0].diffuse * (0.24 + 0.76 * wrappedDiffuse);
+
+  // Broad, restrained specular gives the smooth toy-like surface seen in-game.
+  float specular = pow(max(dot(N, H), 0.0), 36.0) * 0.12;
+  float softSpecular = pow(max(dot(N, H), 0.0), 10.0) * 0.025;
+  float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.025;
+
   vec3 litColor = color.rgb * (ambient + diffuse);
-  litColor += vec3(highlight) * vec3(1.0, 0.97, 0.91);
+  litColor += vec3(specular + softSpecular) * vec3(1.0, 0.98, 0.93);
   litColor += color.rgb * rim;
+
+  // Keep bright reds, blues, yellows and greens vivid instead of bleaching them.
   gl_FragColor = vec4(clamp(litColor, 0.0, 1.0), color.a);
 }
