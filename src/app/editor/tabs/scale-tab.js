@@ -101,6 +101,28 @@ async function scaleTab(e) {
       ((t = !1), l(), u(), exitCompareMode(e.editor.ui.scene));
     }));
   let c = e.editor.ui.scene;
+  let bellyValue = Number(e.editor.bellyValue || 0);
+  const bellyLabel = new Html("span").text(`${translate("Belly")} (${bellyValue}%)`);
+  const bellyTrack = new Html("div").class("feature-slider");
+  const bellyInput = new Html("input").attr({
+    type: "range",
+    min: "0",
+    max: "100",
+    step: "1",
+    value: String(bellyValue),
+    "aria-label": translate("Belly"),
+  });
+  bellyTrack.append(bellyInput);
+  const bellyControl = new Html("div").class("feature-belly-control").appendMany(
+    bellyLabel,
+    bellyTrack,
+  );
+  bellyInput.on("input", () => {
+    bellyValue = Math.max(0, Math.min(100, Number(bellyInput.getValue()) || 0));
+    e.editor.bellyValue = bellyValue;
+    bellyLabel.text(`${translate("Belly")} (${bellyValue}%)`);
+    c.setBelly(bellyValue / 100);
+  });
   function u() {
     ((c.stopAnimating = !1),
       (c.animateAction = c.animate.bind(c)),
@@ -148,6 +170,7 @@ async function scaleTab(e) {
               label: e.useAccessibility ? translate("Build") : void 0,
             },
             { html: s, type: 5 },
+            { html: bellyControl, type: 5 },
             { html: i, type: 5 },
           ],
         },
