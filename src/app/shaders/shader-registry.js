@@ -175,7 +175,7 @@ function getShaderMaterialClass(e) {
     case "denpamen":
       return DenpaMenShaderMaterial;
     case "denpamen_toon":
-      return DenpaMenToonShaderMaterial;
+      return PJCelShaderMaterial;
     case "toon":
       return ToonShaderMaterial;
     default:
