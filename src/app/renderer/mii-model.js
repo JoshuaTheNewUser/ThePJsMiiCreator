@@ -94,10 +94,10 @@ function applyToonOutlines(root, thickness = 0.8) {
     });
     material.onBeforeCompile = (shader) => {
       shader.uniforms.pjOutlineThickness = { value: thickness };
-      shader.vertexShader = "uniform float pjOutlineThickness;\\n" + shader.vertexShader;
+      shader.vertexShader = "uniform float pjOutlineThickness;\n" + shader.vertexShader;
       shader.vertexShader = shader.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\\ntransformed += normalize( normal ) * pjOutlineThickness;"
+        "#include <begin_vertex>\ntransformed += normalize( normal ) * pjOutlineThickness;"
       );
     };
     material.customProgramCacheKey = () => "pj-toon-inverted-hull-v1";
@@ -667,7 +667,8 @@ async function createMiiModel(e) {
             T.getObjectByName("handRPs").scale.setScalar(3));
     }
   }
-  if (e.shaderType === "toon") applyToonOutlines(x);\n  if (((sharedRenderer.outputColorSpace = THREE.LinearSRGBColorSpace), n)) {
+  if (e.shaderType === "toon") applyToonOutlines(x);
+  if (((sharedRenderer.outputColorSpace = THREE.LinearSRGBColorSpace), n)) {
     let F = function (le) {
         if (le) le.dispose();
         if (e.charModel === void 0) y.dispose();
