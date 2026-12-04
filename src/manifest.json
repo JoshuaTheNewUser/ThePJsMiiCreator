@@ -242,6 +242,10 @@
       "description": "Denpa Men-inspired soft diffuse shader — shader id \"denpamen\"."
     },
     {
+      "file": "app/shaders/pj-cel-shader.js",
+      "description": "PJ's Cel Shader — custom FFL-aware cel-lighting material."
+    },
+    {
       "file": "app/shaders/denpamen-toon-shader.js",
       "description": "Denpa Men cel-shaded outline variant — shader id \"denpamen_toon\"."
     },
