@@ -242,6 +242,8 @@ All data is permanently lost and cannot be recovered!`),
             { label: () => translate("Toon"), value: "toon" },
             { label: () => translate("3DS"), value: "3ds" },
             { label: () => translate("Tomodachi Life"), value: "3ds_alt" },
+            { label: () => translate("Denpa Men"), value: "denpamen" },
+            { label: () => translate("PJ`s Cel Shader"), value: "denpamen_toon" },
             { label: () => translate("Wii U"), value: "wiiu" },
             { label: () => translate("Wii U (Bright)"), value: "wiiu_ffliconwithbody" },
             { label: () => translate("Switch"), value: "switch" },
@@ -386,7 +388,8 @@ All data is permanently lost and cannot be recovered!`),
               e.shaderTypeN === "three_toon" ||
               e.shaderTypeN === "lightDisabled" ||
               e.shaderTypeN === "3ds" ||
-              e.shaderTypeN === "3ds_alt"
+              e.shaderTypeN === "3ds_alt" ||
+              e.shaderTypeN === "denpamen"
             );
           },
         },
@@ -681,6 +684,8 @@ All data is permanently lost and cannot be recovered!`),
             { label: () => translate("Toon"), value: "toon" },
             { label: () => translate("3DS"), value: "3ds" },
             { label: () => translate("Tomodachi Life"), value: "3ds_alt" },
+            { label: () => translate("Denpa Men"), value: "denpamen" },
+            { label: () => translate("PJ`s Cel Shader"), value: "denpamen_toon" },
             { label: () => translate("Wii U"), value: "wiiu" },
             { label: () => translate("Wii U (Bright)"), value: "wiiu_ffliconwithbody" },
             { label: () => translate("Switch"), value: "switch" },
