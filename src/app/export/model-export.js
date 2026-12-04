@@ -135,6 +135,7 @@ This message will only appear once this session.`),
     u = o.qs(".modal-body").classOn("modal-scroll"),
     d = () => ({ id: "t-pose-" + n, model: n, idNumerical: -1 }),
     h = [
+      { model: null, id: "custom-pose", idNumerical: -2 },
       { model: null, id: "separator", idNumerical: -1 },
       { model: "wii", id: "t-pose-wii", idNumerical: -1 },
       ...range(Ma.wii.count).map((F) => ({ model: "wii", id: "wii" + (F + 1), idNumerical: F + 1 })),
@@ -171,7 +172,9 @@ This message will only appear once this session.`),
       id: F.id,
       item:
         F.id !== "separator"
-          ? F.id.includes("t-pose")
+          ? F.id === "custom-pose"
+            ? translate("Custom pose (saved in editor)")
+            : F.id.includes("t-pose")
             ? translate(`T-pose (${F.model})`)
             : F.model !== null
               ? `<img style='height:64px' src='./assets/images/poses/${F.model}/${String(F.idNumerical).padStart(2, "0")}.png'>`
@@ -581,6 +584,18 @@ function exportMiiModel(e, t, r, animationName, i) {
         if (b.unBindPose) b.unBindPose();
       }
     }
+    let customPoseData = null;
+    if (e.main.exportMode === "pose" && e.main.pose.id === "custom-pose") {
+      try {
+        const savedPose = localStorage.getItem("thepjsmiicreator-pose-" + t.gender);
+        if (!savedPose) throw new Error("No saved custom pose was found. Open Custom Pose Maker and save a pose first.");
+        customPoseData = JSON.parse(savedPose);
+        if (customPoseData?.format !== "ThePJsMiiCreator.CustomPose" || !customPoseData.bones || typeof customPoseData.bones !== "object")
+          throw new Error("The saved custom pose file is invalid.");
+      } catch (error) {
+        throw new Error("Custom pose export unavailable: " + String(error?.message || error));
+      }
+    }
     let v = await createMiiModel({
       data: t.exportHex("studioData"),
       drawBody: e.main.type === 5,
@@ -599,9 +614,89 @@ function exportMiiModel(e, t, r, animationName, i) {
       ignoreBodyScale: e.extras.unsetScale,
       pose: e.main.pose.id.includes("t-pose")
         ? "t"
-        : "Pose." + e.main.pose.idNumerical.toString().padStart(2, "0"),
+        : e.main.pose.id === "custom-pose"
+          ? "Pose.01"
+          : "Pose." + e.main.pose.idNumerical.toString().padStart(2, "0"),
       textureBake: !0,
     });
+    if (customPoseData && v.bodyModel && typeof v.bodyModel.traverse === "function") {
+      const rotationsToApply = customPoseData.bones;
+      const appliedSkeletons = new Set();
+      v.bodyModel.traverse((object) => {
+        if (!object.isSkinnedMesh || !object.skeleton || appliedSkeletons.has(object.skeleton)) return;
+        appliedSkeletons.add(object.skeleton);
+        for (const bone of object.skeleton.bones) {
+          const value = rotationsToApply[bone.name];
+          if (!value) continue;
+          const rotation = value.rotation || value;
+          const position = value.position || { x: 0, y: 0, z: 0 };
+          const scale = value.scale || { x: 1, y: 1, z: 1 };
+          const delta = new d.Quaternion().setFromEuler(new d.Euler(
+            (Number(rotation.x) || 0) * d.MathUtils.DEG2RAD,
+            (Number(rotation.y) || 0) * d.MathUtils.DEG2RAD,
+            (Number(rotation.z) || 0) * d.MathUtils.DEG2RAD,
+            bone.rotation.order,
+          ));
+          bone.quaternion.multiply(delta);
+          bone.position.x += Number(position.x) || 0;
+          bone.position.y += Number(position.y) || 0;
+          bone.position.z += Number(position.z) || 0;
+          bone.scale.x *= Number(scale.x ?? 1);
+          bone.scale.y *= Number(scale.y ?? 1);
+          bone.scale.z *= Number(scale.z ?? 1);
+        }
+      });
+      if (Number.isFinite(Number(customPoseData.bellySize))) {
+        const bellyAmount = Number(customPoseData.bellySize) / 100;
+        const bellyFactor = 1 + (bellyAmount - 1) * 0.32;
+        let largestBodyMesh = null;
+        v.bodyModel.traverse((object) => {
+          if (object.isSkinnedMesh && object.geometry?.attributes?.position &&
+              (!largestBodyMesh || object.geometry.attributes.position.count > largestBodyMesh.geometry.attributes.position.count))
+            largestBodyMesh = object;
+          if (object.isSkinnedMesh && object.skeleton) {
+            const abdomen = object.skeleton.bones.find((bone) => /belly|abdomen|stomach|waist/i.test(bone.name)) ||
+              object.skeleton.bones.find((bone) => /spine|torso/i.test(bone.name));
+            if (abdomen) {
+              abdomen.scale.x *= bellyFactor;
+              abdomen.scale.z *= bellyFactor;
+            }
+          }
+        });
+        if (largestBodyMesh) {
+          largestBodyMesh.geometry = largestBodyMesh.geometry.clone();
+          const geometry = largestBodyMesh.geometry;
+          geometry.computeBoundingBox();
+          const bounds = geometry.boundingBox;
+          const height = Math.max(0.001, bounds.max.y - bounds.min.y);
+          const centerX = (bounds.min.x + bounds.max.x) / 2;
+          const centerY = bounds.min.y + height * 0.59;
+          const centerZ = (bounds.min.z + bounds.max.z) / 2;
+          const radiusX = Math.max(0.001, (bounds.max.x - bounds.min.x) * 0.34);
+          const radiusY = height * 0.17;
+          const depth = Math.max(0.01, (bounds.max.z - bounds.min.z) * 0.30);
+          const width = Math.max(0.01, bounds.max.x - bounds.min.x);
+          const attribute = geometry.attributes.position;
+          const original = Array.from(attribute.array);
+          for (let index = 0; index < attribute.count; index++) {
+            const i = index * 3, x = original[i], y = original[i + 1], z = original[i + 2];
+            const vertical = (y - centerY) / radiusY, horizontal = (x - centerX) / radiusX;
+            const profile = Math.exp(-0.5 * vertical * vertical) * Math.exp(-0.5 * horizontal * horizontal);
+            const side = z >= centerZ ? 1 : -1;
+            const expansion = (bellyAmount - 1) * depth * profile;
+            const widthExpansion = (bellyAmount - 1) * width * profile * 0.42;
+            attribute.setXYZ(index,
+              x + (x - centerX) * (bellyAmount - 1) * profile * 0.55,
+              y,
+              z + side * expansion + Math.sign(z - centerZ || 1) * widthExpansion);
+          }
+          attribute.needsUpdate = !0;
+          geometry.computeVertexNormals();
+          geometry.computeBoundingSphere();
+        }
+      }
+      v.bodyModel.updateMatrixWorld(!0);
+    }
     OL(A, getSharedRenderer());
     let _ = new ResourceTracker();
     if (

@@ -622,7 +622,7 @@ async function createMiiModel(e) {
             T.getObjectByName("handRPs").scale.setScalar(3));
     }
   }
-  if (((sharedRenderer.outputColorSpace = THREE.LinearSRGBColorSpace), n)) {
+  if (e.shaderType === "toon") applyToonOutlines(x);\n  if (((sharedRenderer.outputColorSpace = THREE.LinearSRGBColorSpace), n)) {
     let F = function (le) {
         if (le) le.dispose();
         if (e.charModel === void 0) y.dispose();
