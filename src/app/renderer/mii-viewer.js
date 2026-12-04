@@ -50,6 +50,7 @@ function installPJBellyMorphTarget(mesh) {
   const maxBulge = size.x * 0.12;
   const relative = geometry.morphTargetsRelative === true;
   const positions = new Float32Array(position.count * 3);
+  const absolutePositions = new Float32Array(position.count * 3);
 
   const smoothstep = (edge0, edge1, value) => {
     const t = Math.max(0, Math.min(1, (value - edge0) / (edge1 - edge0)));
@@ -76,6 +77,9 @@ function installPJBellyMorphTarget(mesh) {
     positions[offset] = relative ? dx : x + dx;
     positions[offset + 1] = relative ? dy : y + dy;
     positions[offset + 2] = relative ? dz : z + dz;
+    absolutePositions[offset] = x + dx;
+    absolutePositions[offset + 1] = y + dy;
+    absolutePositions[offset + 2] = z + dz;
   }
 
   const targetPosition = new THREE.Float32BufferAttribute(positions, 3);
@@ -84,7 +88,10 @@ function installPJBellyMorphTarget(mesh) {
 
   // Supply matching target normals so cel lighting responds to the deformation.
   const targetGeometry = geometry.clone();
-  targetGeometry.setAttribute("position", targetPosition.clone());
+  targetGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(absolutePositions, 3),
+  );
   targetGeometry.computeVertexNormals();
   const calculatedNormals = targetGeometry.getAttribute("normal");
   const baseNormals = geometry.getAttribute("normal");
@@ -103,7 +110,10 @@ function installPJBellyMorphTarget(mesh) {
   }
   const targetNormal = new THREE.Float32BufferAttribute(normalValues, 3);
   targetNormal.name = "PJ_Belly";
-  geometry.morphAttributes.normal = [...(geometry.morphAttributes.normal || []), targetNormal];
+  const morphNormals = [...(geometry.morphAttributes.normal || [])];
+  while (morphNormals.length < existing.length) morphNormals.push(baseNormals);
+  morphNormals.push(targetNormal);
+  geometry.morphAttributes.normal = morphNormals;
   targetGeometry.dispose();
 
   mesh.updateMorphTargets();
