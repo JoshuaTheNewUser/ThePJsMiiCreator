@@ -113,6 +113,8 @@ async function applyShaderMaterial(e, t, r, n) {
     if (!outlineGeometry.boundingSphere) outlineGeometry.computeBoundingSphere();
     const center = outlineGeometry.boundingSphere.center.clone();
     outlineGeometry.translate(-center.x, -center.y, -center.z);
+    // FL() checks geometry.userData.ignore before replacing a mesh material.
+    outlineGeometry.userData.ignore = 1;
     const outlineMaterial = new THREE.MeshBasicMaterial({
       color: 0x000000,
       side: THREE.BackSide,
