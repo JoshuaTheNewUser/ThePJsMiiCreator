@@ -106,6 +106,29 @@ async function applyShaderMaterial(e, t, r, n) {
     if (n.personality === 24) b.transparent = !0;
   }
   ((m = new A(b)), (e.material = m));
+  // PJ's Cel Shader: add a real inverted-hull silhouette using expanded
+  // backfaces. The outline is a child so it follows the source mesh transform.
+  if (i === "denpamen_toon" && !e.userData.__pjCelOutline) {
+    const outlineGeometry = e.geometry.clone();
+    if (!outlineGeometry.boundingSphere) outlineGeometry.computeBoundingSphere();
+    const center = outlineGeometry.boundingSphere.center.clone();
+    outlineGeometry.translate(-center.x, -center.y, -center.z);
+    const outlineMaterial = new THREE.MeshBasicMaterial({
+      color: 0x000000,
+      side: THREE.BackSide,
+      depthTest: true,
+      depthWrite: true,
+      toneMapped: false,
+    });
+    const outlineMesh = new THREE.Mesh(outlineGeometry, outlineMaterial);
+    outlineMesh.position.copy(center);
+    outlineMesh.scale.setScalar(1.035);
+    outlineMesh.renderOrder = e.renderOrder - 1;
+    outlineMesh.userData.ignore = 1;
+    outlineMesh.userData.__pjCelOutline = true;
+    e.add(outlineMesh);
+    e.userData.__pjCelOutline = true;
+  }
 }
 function shaderUsesFFLParams(e = void 0) {
   switch (e || currentShaderType) {
