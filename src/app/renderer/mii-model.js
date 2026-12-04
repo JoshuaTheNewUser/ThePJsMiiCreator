@@ -622,8 +622,8 @@ async function createMiiModel(e) {
             T.getObjectByName("handRPs").scale.setScalar(3));
     }
   }
-  // PJ's Cel Shader: expand a copy of every assembled mesh along its vertex normals.
-  // Keep the copies beside their source meshes so their transforms and skeletons stay aligned.
+  // PJ's Cel Shader outline pass. Share the source skeleton so outlines follow
+  // the same skinned head/body pose instead of outlining only static accessories.
   if (e.shaderType === "denpamen_toon") {
     const outlineMaterial = new THREE.MeshBasicMaterial({
       color: 0x080810,
@@ -643,9 +643,7 @@ async function createMiiModel(e) {
         !object.userData.__pjCelOutline &&
         !object.geometry.userData?.ignore &&
         materials.some((material) => material && material.visible !== false)
-      ) {
-        outlineSources.push(object);
-      }
+      ) outlineSources.push(object);
     });
 
     for (const source of outlineSources) {
@@ -675,6 +673,12 @@ async function createMiiModel(e) {
 
       outline.geometry = geometry;
       outline.material = outlineMaterial;
+      if (source.isSkinnedMesh && outline.isSkinnedMesh && source.skeleton) {
+        outline.skeleton = source.skeleton;
+        outline.bindMode = source.bindMode;
+        outline.bindMatrix.copy(source.bindMatrix);
+        outline.bindMatrixInverse.copy(source.bindMatrixInverse);
+      }
       outline.name = (source.name || "MiiMesh") + "_PJCelOutline";
       outline.userData.__pjCelOutline = true;
       outline.renderOrder = source.renderOrder - 1;
