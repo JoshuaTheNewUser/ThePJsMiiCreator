@@ -1285,8 +1285,7 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
   }
   openCustomPoseMaker() {
     if (this.ui.customPoseMakerPanel) {
-      this.ui.customPoseMakerPanel.cleanup();
-      this.ui.customPoseMakerPanel = null;
+      this.ui.customPoseMakerCleanup?.();
       return;
     }
     let scene = this.ui.scene,
@@ -1323,7 +1322,9 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       return;
     }
     let actions = body.actions;
+    const originalActionPauseStates = actions ? actions.map((action) => [action, action.paused]) : [];
     if (actions) actions.forEach((action) => (action.paused = true));
+    const originalBodyGeometry = skinnedMesh.geometry;
     let originals = new Map(), originalScales = new Map(), offsets = new Map(),
       translations = new Map(), boneScales = new Map();
     for (let bone of bones) {
@@ -2060,31 +2061,40 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       makeButton("Import pose JSON", () => fileInput.elm.click()),
       makeButton(translate("Export pose JSON"), exportPose),
       makeButton("🪞 Mirror pose", mirrorPose),
-      makeButton(translate("Close"), () => {
-        stopPoseTimeline();
-        stopImportedClip(false);
-        importedAnimation = null;
-        for (let bone of bones) {
-          bone.quaternion.copy(originals.get(bone.name));
-          bone.position.copy(basePositions.get(bone.name));
-          bone.scale.copy(originalScales.get(bone.name));
-          bone.updateMatrixWorld(!0);
-        }
-        root.scale.copy(rootScale);
-        if (bellyVertexData) {
-          for (let index = 0; index < bellyVertexData.profile.length; index++) {
-            const i = index * 3, a = bellyVertexData.attribute;
-            a.setXYZ(index, bellyVertexData.original[i], bellyVertexData.original[i + 1], bellyVertexData.original[i + 2]);
-          }
-          bellyVertexData.attribute.needsUpdate = true;
-          bellyVertexData.geometry.computeVertexNormals();
-          bellyVertexData.geometry.computeBoundingSphere();
-        }
-        root.updateMatrixWorld(!0);
-        panel.cleanup();
-        this.ui.customPoseMakerPanel = null;
-      }),
+      makeButton(translate("Close"), () => this.ui.customPoseMakerCleanup?.()),
     );
+    this.ui.customPoseMakerCleanup = () => {
+      stopPoseTimeline();
+      stopImportedClip(false);
+      importedAnimation = null;
+      for (let bone of bones) {
+        bone.quaternion.copy(originals.get(bone.name));
+        bone.position.copy(basePositions.get(bone.name));
+        bone.scale.copy(originalScales.get(bone.name));
+        bone.updateMatrixWorld(!0);
+      }
+      root.scale.copy(rootScale);
+      if (bellyVertexData) {
+        for (let index = 0; index < bellyVertexData.profile.length; index++) {
+          const i = index * 3, a = bellyVertexData.attribute;
+          a.setXYZ(index, bellyVertexData.original[i], bellyVertexData.original[i + 1], bellyVertexData.original[i + 2]);
+        }
+        bellyVertexData.attribute.needsUpdate = true;
+        bellyVertexData.geometry.computeVertexNormals();
+        bellyVertexData.geometry.computeBoundingSphere();
+      }
+      // Restore the original cached geometry instead of leaving the temporary
+      // abdomen-editing clone attached to the shared body model.
+      if (skinnedMesh.geometry !== originalBodyGeometry) {
+        skinnedMesh.geometry.dispose();
+        skinnedMesh.geometry = originalBodyGeometry;
+      }
+      for (const [action, wasPaused] of originalActionPauseStates) action.paused = wasPaused;
+      root.updateMatrixWorld(!0);
+      panel.cleanup();
+      this.ui.customPoseMakerPanel = null;
+      this.ui.customPoseMakerCleanup = null;
+    };
     axisControls.appendMany(axisX.label, axisX.input, axisY.label, axisY.input, axisZ.label, axisZ.input);
     const transformControls = new Html("div").style({ display: "grid", "grid-template-columns": "1fr 1fr", gap: "7px", padding: "8px", border: "1px solid var(--stroke)", "border-radius": "8px" });
     transformControls.append(new Html("div").text("↔ Move bone (local units)").style({ "font-weight": "700", "grid-column": "1 / -1" }), moveX.wrap, moveY.wrap, moveZ.wrap,
