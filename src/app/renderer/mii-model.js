@@ -667,57 +667,9 @@ async function createMiiModel(e) {
             T.getObjectByName("handRPs").scale.setScalar(3));
     }
   }
-  // PJ's Cel Shader: build outlines after the complete Mii (head, hat and body)
-  // has been assembled.
-  if (e.shaderType === "denpamen_toon") {
-    const outlineMaterial = new THREE.MeshBasicMaterial({
-      color: 0x000000,
-      side: THREE.BackSide,
-      depthTest: true,
-      depthWrite: true,
-      toneMapped: false,
-    });
-    const outlineSources = [];
-    x.traverse((object) => {
-      if (
-        object.isMesh &&
-        object.geometry &&
-        object.visible &&
-        !object.userData.__pjCelOutlineSource &&
-        !object.geometry.userData?.ignore
-      ) {
-        outlineSources.push(object);
-      }
-    });
-    for (const source of outlineSources) {
-      const outlineGeometry = source.geometry.clone();
-      if (!outlineGeometry.boundingSphere) outlineGeometry.computeBoundingSphere();
-      const center = outlineGeometry.boundingSphere?.center?.clone() || new THREE.Vector3();
-      outlineGeometry.translate(-center.x, -center.y, -center.z);
-      outlineGeometry.userData.ignore = 1;
-      const outlineMesh = source.isSkinnedMesh
-        ? new THREE.SkinnedMesh(outlineGeometry, outlineMaterial)
-        : new THREE.Mesh(outlineGeometry, outlineMaterial);
-      outlineMesh.position.copy(center);
-      outlineMesh.scale.setScalar(1.025);
-      outlineMesh.renderOrder = source.renderOrder - 1;
-      outlineMesh.frustumCulled = false;
-      outlineMesh.userData.__pjCelOutline = true;
-      if (source.isSkinnedMesh && source.skeleton) {
-        outlineMesh.bind(source.skeleton, source.bindMatrix);
-        outlineMesh.bindMode = source.bindMode;
-        outlineMesh.bindMatrixInverse.copy(source.bindMatrixInverse);
-      }
-      if (source.morphTargetInfluences) {
-        outlineMesh.morphTargetInfluences = [...source.morphTargetInfluences];
-        outlineMesh.morphTargetDictionary = source.morphTargetDictionary
-          ? { ...source.morphTargetDictionary }
-          : undefined;
-      }
-      source.userData.__pjCelOutlineSource = true;
-      source.add(outlineMesh);
-    }
-  }
+  // Use the shared outline builder so skinned clothing keeps its original
+  // geometry, local transform, skeleton and bind matrices.
+  if (e.shaderType === "denpamen_toon") applyToonOutlines(x, 0.8);
   if (((sharedRenderer.outputColorSpace = THREE.LinearSRGBColorSpace), n)) {
     let F = function (le) {
         if (le) le.dispose();
