@@ -500,11 +500,15 @@ class MiiViewer {
         this.initAnimation(l, `animation-${a}`),
         r === "wiiu" || r === "baby" || r === "mae" || r === "wiiu" ||r === "wiiplay" || r === "switch" || r === "miitomo" || r === "streetpass")
       ) {
-        let h;
-        (s.scene.traverse((p) => {
-          if (p.isSkinnedMesh) h = p;
-        }),
-          this.boneScaler.set(n, new BoneScaler(h, { headBoneName: "head", sklRootName: "skl_root" }, r)));
+        // Scale the canonical body mesh, never whichever skinned mesh happens
+        // to be visited last (which may be a clothing or accessory mesh).
+        const bodyMesh = s.scene.getObjectByName(`body_${a}`);
+        if (!bodyMesh?.isSkinnedMesh || !bodyMesh.skeleton) {
+          console.warn(`[MiiViewer] Missing skinned body mesh body_${a} for model "${r}".`);
+          this.boneScaler.delete(n);
+        } else {
+          this.boneScaler.set(n, new BoneScaler(bodyMesh, { headBoneName: "head", sklRootName: "skl_root" }, r));
+        }
         let f = new THREE.Vector3(1, 1, 1);
         this.animators.set("zzz", () => {
           let p = this.mii.gender;
