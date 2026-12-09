@@ -1297,13 +1297,27 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       Notify.show(translate("Custom Pose Maker"), translate("The 3D body model is not ready yet."));
       return;
     }
-    root.traverse((object) => {
-      if (object.isSkinnedMesh && object.skeleton &&
-          (!skinnedMesh || (object.geometry?.attributes?.position?.count || 0) > (skinnedMesh.geometry?.attributes?.position?.count || 0))) {
-        skinnedMesh = object;
-      }
-    });
-    let bones = skinnedMesh?.skeleton?.bones || [];
+    // Resolve the actual character body mesh by its canonical model name.
+    // Selecting the largest SkinnedMesh from the whole scene can accidentally
+    // pick an outfit mesh; its different bind data then makes the pose editor
+    // display stretched/clipped clothing before the user moves any bones.
+    const bodyMeshName = this.mii.gender === 1 ? "body_f" : "body_m";
+    const bodyNode = root.getObjectByName(bodyMeshName);
+    if (bodyNode?.isSkinnedMesh && bodyNode.skeleton) {
+      skinnedMesh = bodyNode;
+    } else if (bodyNode) {
+      bodyNode.traverse((object) => {
+        if (!skinnedMesh && object.isSkinnedMesh && object.skeleton) skinnedMesh = object;
+      });
+    }
+    if (!skinnedMesh) {
+      Notify.show(
+        translate("Custom Pose Maker"),
+        translate("The character body mesh could not be found. Outfit meshes are not used as a fallback."),
+      );
+      return;
+    }
+    let bones = skinnedMesh.skeleton?.bones || [];
     if (bones.length === 0) {
       Notify.show(translate("Custom Pose Maker"), translate("No editable bones were found in this body model."));
       return;
