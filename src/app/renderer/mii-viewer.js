@@ -500,20 +500,33 @@ class MiiViewer {
         this.initAnimation(l, `animation-${a}`),
         r === "wiiu" || r === "baby" || r === "mae" || r === "wiiu" ||r === "wiiplay" || r === "switch" || r === "miitomo" || r === "streetpass")
       ) {
-        // Scale the canonical body mesh, never whichever skinned mesh happens
-        // to be visited last (which may be a clothing or accessory mesh).
+        // Use the canonical body mesh as the rig reference, then scale every
+        // distinct skeleton in this body scene. Some outfit meshes carry their
+        // own skeleton instance; scaling only the body rig leaves those garments
+        // behind and causes them to stretch or detach during body-size changes.
         const bodyMesh = s.scene.getObjectByName(`body_${a}`);
         if (!bodyMesh?.isSkinnedMesh || !bodyMesh.skeleton) {
           console.warn(`[MiiViewer] Missing skinned body mesh body_${a} for model "${r}".`);
           this.boneScaler.delete(n);
         } else {
-          this.boneScaler.set(n, new BoneScaler(bodyMesh, { headBoneName: "head", sklRootName: "skl_root" }, r));
+          const scalers = [];
+          const seenSkeletons = new Set();
+          const addSkeletonScaler = (mesh) => {
+            if (!mesh?.isSkinnedMesh || !mesh.skeleton || seenSkeletons.has(mesh.skeleton)) return;
+            seenSkeletons.add(mesh.skeleton);
+            scalers.push(new BoneScaler(mesh, { headBoneName: "head", sklRootName: "skl_root" }, r));
+          };
+          addSkeletonScaler(bodyMesh);
+          s.scene.traverse((object) => {
+            if (object !== bodyMesh) addSkeletonScaler(object);
+          });
+          this.boneScaler.set(n, scalers);
         }
         let f = new THREE.Vector3(1, 1, 1);
         this.animators.set("zzz", () => {
           let p = this.mii.gender;
           if (!this.boneScaler.has(p)) return;
-          this.boneScaler.get(p).apply(this.scaleFactors, f);
+          for (const scaler of this.boneScaler.get(p)) scaler.apply(this.scaleFactors, f);
         });
       }
       let c = s.scene.getObjectByName(`body_${a}`);
@@ -764,27 +777,45 @@ class MiiViewer {
       c = (d) => {
         let h = new THREE.Quaternion(),
           f = new THREE.Vector3(),
-          p = void 0;
-        return (
-          d.traverse((g) => {
-            if (p) return;
-            if (g.isSkinnedMesh) p = g;
-          }),
-          () => {
-            if ((d.updateMatrixWorld(!0), p)) p.skeleton.update();
-            let g = d.getObjectByName("head");
-            if (g === void 0) g = d.getObjectByName("Head");
-            if (!g) return;
-            ((this.#T = g), g.updateMatrixWorld(!0));
-            let m = new THREE.Vector3();
-            if ((g.matrixWorld.decompose(m, h, f), this.#r.getObjectByName("MiiHead"))) {
-              (this.#r.getObjectByName("MiiHead").position.copy(m),
-                this.#r.getObjectByName("MiiHead").setRotationFromQuaternion(h));
-              let A = this.#r.getObjectByName("MiiHead");
-              if (l === "miitomo") ((A.rotation.z -= Math.PI / 2), (A.position.y += 0.05));
+          bodyMesh = d.getObjectByName("body_m") || d.getObjectByName("body_f"),
+          primarySkeleton = bodyMesh?.skeleton,
+          skeletons = new Set(),
+          primaryBones = new Map((primarySkeleton?.bones || []).map((bone) => [bone.name, bone]));
+        // Some body bundles store clothing on separate Skeleton instances.
+        // Keep those rigs in lockstep with the canonical body rig each frame.
+        d.traverse((object) => {
+          if (object.isSkinnedMesh && object.skeleton) skeletons.add(object.skeleton);
+        });
+        return () => {
+          d.updateMatrixWorld(!0);
+          if (primarySkeleton) primarySkeleton.update();
+          for (const skeleton of skeletons) {
+            if (skeleton === primarySkeleton) continue;
+            for (const bone of skeleton.bones) {
+              const source = primaryBones.get(bone.name);
+              if (!source || source === bone) continue;
+              bone.position.copy(source.position);
+              bone.quaternion.copy(source.quaternion);
+              bone.scale.copy(source.scale);
+              bone.matrixAutoUpdate = source.matrixAutoUpdate;
+              if (source.matrixAutoUpdate) bone.updateMatrix();
+              else bone.matrix.copy(source.matrix);
+              bone.updateMatrixWorld(!0);
             }
+            skeleton.update();
           }
-        );
+          let g = d.getObjectByName("head");
+          if (g === void 0) g = d.getObjectByName("Head");
+          if (!g) return;
+          ((this.#T = g), g.updateMatrixWorld(!0));
+          let m = new THREE.Vector3();
+          if ((g.matrixWorld.decompose(m, h, f), this.#r.getObjectByName("MiiHead"))) {
+            (this.#r.getObjectByName("MiiHead").position.copy(m),
+              this.#r.getObjectByName("MiiHead").setRotationFromQuaternion(h));
+            let A = this.#r.getObjectByName("MiiHead");
+            if (l === "miitomo") ((A.rotation.z -= Math.PI / 2), (A.position.y += 0.05));
+          }
+        };
       },
       u = async (d, h) => {
         let f = d.getObjectByName(h).getObjectByName("body_" + h),
