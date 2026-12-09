@@ -415,7 +415,7 @@ async function createMiiModel(e) {
   let G = X === "default" ? getDefaultBodyModelName() : X,
     Q;
   if (getBodyModels().get(G)) {
-    if (e.drawBody && getBodyModels().get(G).has(0) !== null) {
+    if (e.drawBody && getBodyModels().get(G).has(0)) {
       switch (v) {
         case 0: {
           if (n) T = getBodyModels().get(G).get(0).model.scene;
