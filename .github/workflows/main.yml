@@ -55,6 +55,9 @@ jobs:
           path: dist-static
 
   deploy:
+    # Keep feature-branch pushes build-tested without publishing them over the
+    # public GitHub Pages site. Only the repository's default branch deploys.
+    if: github.ref == 'refs/heads/feature/expanded-pose-library'
     needs: build
     runs-on: ubuntu-latest
     environment:
