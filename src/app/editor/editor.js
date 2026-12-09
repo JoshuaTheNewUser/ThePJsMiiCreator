@@ -1322,7 +1322,8 @@ If you want to use all Mii Creator features, change it in Settings -> Editor.`),
       return;
     }
     let actions = body.actions;
-    const originalActionPauseStates = actions ? actions.map((action) => [action, action.paused]) : [];
+    const originalActionPauseStates = [];
+    if (actions) actions.forEach((action) => originalActionPauseStates.push([action, action.paused]));
     if (actions) actions.forEach((action) => (action.paused = true));
     const originalBodyGeometry = skinnedMesh.geometry;
     let originals = new Map(), originalScales = new Map(), offsets = new Map(),
